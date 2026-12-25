@@ -1,0 +1,22 @@
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*~
+
+# Local tooling and logs
+node_modules/
+*.log
+
+# Local backups and drafts (not for publishing)
+*.bak
+*.before-*
+*.local.*
+
+# Application notes (keep outside the public repo)
+GROK_FOR_BUILDERS_APPLY.md

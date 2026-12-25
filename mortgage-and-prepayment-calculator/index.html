@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>房贷与提前还款计算器</title>
+<style>
+  :root {
+    --bg: #f5f7fa;
+    --card: #ffffff;
+    --primary: #1F4E79;
+    --accent: #2E75B6;
+    --input-bg: #fff9e6;
+    --border: #e0e6ed;
+    --text: #333;
+    --success: #2e7d32;
+    --warning: #e65100;
+    --danger: #c62828;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    margin: 0;
+    padding: 20px;
+    line-height: 1.5;
+  }
+  .container { max-width: 1300px; margin: 0 auto; }
+  h1 { color: var(--primary); margin-bottom: 8px; }
+  .subtitle { color: #666; margin-bottom: 24px; font-size: 14px; }
+  .grid { display: grid; grid-template-columns: 400px 1fr; gap: 20px; align-items: start; }
+  .grid > * { min-width: 0; }
+  .card {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    margin-bottom: 16px;
+  }
+  .card h2 { margin-top: 0; font-size: 16px; color: var(--primary); border-bottom: 2px solid var(--primary); padding-bottom: 8px; }
+  .form-group { margin-bottom: 12px; }
+  .form-group label, .pp-field label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; color: #444; }
+  input[type=number], input[type=month], select {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 14px;
+    background: var(--input-bg);
+    color: var(--text);
+  }
+  input:focus, select:focus { outline: none; border-color: var(--accent); }
+  input.invalid, select.invalid { border-color: var(--danger); background: #fff5f5; }
+  input::placeholder { color: #b0a070; }
+  .hint { font-size: 11px; color: #888; margin-top: 2px; }
+  .input-with-unit { display: flex; align-items: center; gap: 8px; }
+  .input-with-unit input, .input-with-unit select { flex: 1; width: auto; min-width: 0; }
+  .input-with-unit .unit { flex: 0 0 auto; font-size: 13px; color: #444; white-space: nowrap; }
+  .two-col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+  .radio-group label.radio, .radio-inline { display: flex; align-items: flex-start; gap: 6px; font-weight: normal; font-size: 13px; margin: 4px 0; cursor: pointer; }
+  .radio-group input, .radio-inline input { margin-top: 3px; }
+  .btn-row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .btn {
+    flex: 1;
+    padding: 8px 12px;
+    border: none;
+    border-radius: 6px;
+    font-size: 13px;
+    cursor: pointer;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .btn-primary { background: var(--primary); color: white; }
+  .btn-secondary { background: #e0e6ed; color: #333; }
+  .btn-small { flex: 0 0 auto; padding: 6px 10px; font-size: 12px; }
+  .btn-danger { background: #ffebee; color: var(--danger); }
+  .btn:hover { opacity: 0.9; }
+  .status { font-size: 12px; color: #2e7d32; margin-top: 8px; min-height: 18px; }
+  .errors { display: none; background: #ffebee; color: var(--danger); border-left: 4px solid var(--danger); border-radius: 6px; padding: 10px 12px; font-size: 13px; margin-bottom: 16px; }
+  .errors ul { margin: 4px 0 0 0; padding-left: 18px; }
+  .warnings { display: none; background: #fff3e0; color: var(--warning); border-left: 4px solid #ff9800; border-radius: 6px; padding: 10px 12px; font-size: 13px; margin-bottom: 16px; }
+  .warnings ul { margin: 4px 0 0 0; padding-left: 18px; }
+  .stat-row { display: flex; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+  .stat { flex: 1; min-width: 140px; background: #f0f4f8; border-radius: 8px; padding: 12px; text-align: center; }
+  .stat .value { font-size: 20px; font-weight: 700; color: var(--primary); word-break: break-all; }
+  .stat .value .u { font-size: 12px; font-weight: 500; margin-left: 2px; }
+  .stat .label { font-size: 12px; color: #666; }
+  .stat.highlight { background: #e8f0fa; border: 1px solid #c5d8ee; }
+  .stat.good .value { color: var(--success); }
+  .note { font-size: 12px; color: #666; background: #f8f9fb; padding: 10px; border-radius: 6px; margin-top: 12px; }
+  .table-wrapper { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .table-scroll { max-height: 520px; overflow: auto; }
+  .results-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .results-table th { background: var(--primary); color: white; padding: 8px 6px; text-align: right; white-space: nowrap; }
+  .results-table th:first-child, .results-table td:first-child { text-align: left; }
+  .results-table td { padding: 7px 6px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+  .results-table th.left, .results-table td.left { text-align: left; }
+  .results-table tr:hover { background: #f8f9fb; }
+  .results-table tr.prepay-year td { background: #fff8e1; }
+  .results-table tfoot td { font-weight: 700; background: #f0f4f8; }
+  .compare-table td.diff { color: var(--success); font-weight: 600; }
+  .pp-item { border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-bottom: 10px; background: #fbfcfe; }
+  .pp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .pp-head .pp-title { font-size: 13px; font-weight: 700; color: var(--primary); }
+  .pp-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .pp-field { min-width: 0; }
+  .pp-grid .full { grid-column: 1 / -1; }
+  .pp-derived { font-size: 11px; color: #666; margin-top: 4px; }
+  .pp-derived.err { color: var(--danger); }
+  details.monthly { margin-top: 10px; }
+  details.monthly summary { cursor: pointer; color: var(--accent); font-size: 13px; font-weight: 600; }
+  .empty { color: #888; font-size: 13px; padding: 10px 0; }
+  .tag { display: inline-block; padding: 1px 6px; border-radius: 10px; font-size: 11px; background: #fff3e0; color: var(--warning); margin-left: 4px; }
+  footer { text-align: center; font-size: 12px; color: #999; margin-top: 30px; }
+  @media (max-width: 1000px) {
+    .grid { grid-template-columns: 1fr; }
+    body { padding: 12px; }
+    .card { padding: 16px; }
+    .btn { padding: 12px; font-size: 15px; }
+    .btn-small { padding: 8px 10px; font-size: 13px; }
+    input[type=number], input[type=month], select { padding: 12px; font-size: 16px; }
+  }
+  @media (max-width: 420px) {
+    .two-col { grid-template-columns: 1fr; }
+    .stat .value { font-size: 18px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>房贷与提前还款计算器</h1>
+  <p class="subtitle">当前房贷剩余本金 / 利息拆分 · 按年多次提前还款 · 按月模拟 · 按年汇总 · 参数自动保存在本地浏览器</p>
+
+  <div class="grid">
+    <!-- 左侧：输入 -->
+    <div>
+      <div class="card">
+        <h2>当前房贷</h2>
+        <div class="form-group">
+          <label>金额类型</label>
+          <select id="amountMode">
+            <option value="original">原始贷款金额（放款时的金额）</option>
+            <option value="remaining">当前剩余本金（截至目前还欠的本金）</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label id="amountLabel">原始贷款金额</label>
+          <div class="input-with-unit">
+            <input type="number" id="amount" placeholder="示例：1000000" min="0" step="10000" inputmode="decimal">
+            <span class="unit">元</span>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>年利率（当前执行利率）</label>
+          <div class="input-with-unit">
+            <input type="number" id="rate" placeholder="示例：3.6" min="0" step="0.01" inputmode="decimal">
+            <span class="unit">%</span>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>贷款期限</label>
+          <div class="two-col">
+            <div class="input-with-unit">
+              <input type="number" id="termYears" placeholder="示例：30" min="0" step="1" inputmode="numeric">
+              <span class="unit">年</span>
+            </div>
+            <div class="input-with-unit">
+              <input type="number" id="termMonthsExtra" placeholder="0" min="0" max="11" step="1" inputmode="numeric">
+              <span class="unit">个月</span>
+            </div>
+          </div>
+          <div class="hint">期限指原始贷款总期限；右侧可补不足一年的月数，留空按 0。</div>
+        </div>
+        <div class="form-group">
+          <label>已还期数的填写方式</label>
+          <div class="radio-group">
+            <label class="radio"><input type="radio" name="paidMode" value="periods" checked> 直接填写已还期数</label>
+            <label class="radio"><input type="radio" name="paidMode" value="dates"> 按起贷月份与当前月份推算</label>
+          </div>
+        </div>
+        <div class="form-group" id="paidPeriodsGroup">
+          <label>已还期数</label>
+          <div class="input-with-unit">
+            <input type="number" id="paidPeriods" placeholder="示例：0（刚放款）" min="0" step="1" inputmode="numeric">
+            <span class="unit">期（月）</span>
+          </div>
+          <div class="hint">已经还了几期月供。刚放款、尚未还款填 0。</div>
+        </div>
+        <div id="datesGroup" style="display:none;">
+          <div class="two-col">
+            <div class="form-group">
+              <label>起贷月份（首次还款月的上一个月）</label>
+              <input type="month" id="startMonth">
+            </div>
+            <div class="form-group">
+              <label>当前月份</label>
+              <input type="month" id="currentMonth">
+            </div>
+          </div>
+          <div class="hint" id="datesDerived">已还期数 = 当前月份 − 起贷月份（按月计）。例如 2024-01 起贷、2026-01 当前，视为已还 24 期。</div>
+        </div>
+        <div class="form-group">
+          <label>还款方式</label>
+          <select id="method">
+            <option value="annuity">等额本息（每月还款额相同）</option>
+            <option value="principal">等额本金（每月归还本金相同，月供逐月递减）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>提前还款计划</h2>
+        <div class="form-group">
+          <label>提前还款时间的填写方式</label>
+          <div class="radio-group">
+            <label class="radio"><input type="radio" name="timeMode" value="relative" checked> 从现在起第几年、第几月</label>
+            <label class="radio"><input type="radio" name="timeMode" value="date"> 按日历月份</label>
+          </div>
+          <div class="hint">“从现在起第 1 年第 1 月”指下一期月供所在月份；第 2 年第 3 月即从现在起第 15 期。</div>
+        </div>
+        <div class="form-group">
+          <label>部分提前还款后的处理方式</label>
+          <div class="radio-group">
+            <label class="radio"><input type="radio" name="prepayMode" value="shorten" checked> 缩短期限、月供基本不变（默认）</label>
+            <label class="radio"><input type="radio" name="prepayMode" value="reduce"> 减少月供、期限不变</label>
+          </div>
+        </div>
+        <div id="prepayList"></div>
+        <div class="btn-row">
+          <button class="btn btn-secondary" id="addPrepayBtn" type="button">＋ 添加一笔提前还款</button>
+          <button class="btn btn-secondary" id="clearPrepayBtn" type="button">清空提前还款</button>
+        </div>
+        <div class="hint" style="margin-top:8px;">同一年可以添加多笔，也可以跨多年。提前还款金额全部冲减本金；若某笔大于或等于当时剩余本金，视为提前结清。提前还款在该月月供扣款之后冲减本金（该月利息仍按还款前本金计算）。</div>
+      </div>
+
+      <div class="card">
+        <h2>参数保存</h2>
+        <div class="btn-row">
+          <button class="btn btn-primary" id="saveBtn" type="button">保存参数</button>
+          <button class="btn btn-secondary" id="resetBtn" type="button">恢复初始参数</button>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-secondary" id="exampleBtn" type="button">填入示例数据（仅供演示）</button>
+        </div>
+        <div class="status" id="statusMsg"></div>
+        <div class="hint" id="storageInfo">输入会自动保存在本浏览器中，下次打开自动恢复。</div>
+      </div>
+    </div>
+
+    <!-- 右侧：结果 -->
+    <div>
+      <div class="errors" id="errors"></div>
+      <div class="warnings" id="warnings"></div>
+
+      <div class="card">
+        <h2>当前房贷（按原计划，不提前还款）</h2>
+        <div id="currentResults"><div class="empty">请在左侧填写贷款信息后查看结果。</div></div>
+      </div>
+
+      <div class="card">
+        <h2>提前还款后的剩余贷款</h2>
+        <div id="prepayResults"><div class="empty">请先填写贷款信息。</div></div>
+      </div>
+
+      <div class="card">
+        <h2>每笔提前还款明细</h2>
+        <div class="table-wrapper" id="prepayEvents"><div class="empty">暂无提前还款。</div></div>
+      </div>
+
+      <div class="card">
+        <h2>按年汇总（提前还款方案）</h2>
+        <div class="table-wrapper table-scroll" id="yearlyWrap"></div>
+        <details class="monthly" id="monthlyDetails">
+          <summary>展开月度明细（提前还款方案）</summary>
+          <div class="table-wrapper table-scroll" id="monthlyWrap" style="margin-top:8px;"></div>
+        </details>
+        <details class="monthly" id="baselineDetails">
+          <summary>展开不提前还款时的按年汇总</summary>
+          <div class="table-wrapper table-scroll" id="baselineWrap" style="margin-top:8px;"></div>
+        </details>
+        <div class="note">
+          年份说明：“第 1 年”指从现在起的第 1～12 期，即当前月份之后的 12 个月。年末剩余利息指该年末之后、直至贷款结清仍需支付的利息。<br>
+          计算说明：按月逐期模拟，月利率 = 年利率 ÷ 12；金额以元显示并保留两位小数，未按“分”逐期四舍五入，与银行实际扣款可能有几分钱差异。未考虑提前还款违约金、利率调整（LPR 重定价）等因素。
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>本工具仅供参考，实际还款金额以贷款银行的计算为准。参数仅保存在本地浏览器中。</footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var STORAGE_KEY = 'mortgage_calculator_params_v1';
+  var EPS = 1e-6;
+
+  // ---------- 本地存储（不可用时退回内存，不报错） ----------
+  var memoryStore = null;
+  var storageOk = null;
+  function storageAvailable() {
+    if (storageOk !== null) return storageOk;
+    try {
+      var k = '__mortgage_test__';
+      window.localStorage.setItem(k, '1');
+      window.localStorage.removeItem(k);
+      storageOk = true;
+    } catch (e) { storageOk = false; }
+    return storageOk;
+  }
+  function loadStored() {
+    if (!storageAvailable()) return memoryStore;
+    try {
+      var s = window.localStorage.getItem(STORAGE_KEY);
+      return s ? JSON.parse(s) : null;
+    } catch (e) { return memoryStore; }
+  }
+  function saveStored(obj) {
+    memoryStore = obj;
+    if (!storageAvailable()) return false;
+    try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(obj)); return true; }
+    catch (e) { return false; }
+  }
+  function clearStored() {
+    memoryStore = null;
+    if (!storageAvailable()) return false;
+    try { window.localStorage.removeItem(STORAGE_KEY); return true; } catch (e) { return false; }
+  }
+
+  // ---------- 工具 ----------
+  function $(id) { return document.getElementById(id); }
+  function radioValue(name) {
+    var els = document.getElementsByName(name);
+    for (var i = 0; i < els.length; i++) if (els[i].checked) return els[i].value;
+    return null;
+  }
+  function setRadio(name, value) {
+    var els = document.getElementsByName(name);
+    for (var i = 0; i < els.length; i++) els[i].checked = (els[i].value === value);
+  }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function fmt(n) {
+    if (typeof n !== 'number' || !isFinite(n)) return '—';
+    if (Math.abs(n) < 0.005) n = 0;
+    return n.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function yuan(n) { return fmt(n) + ' <span class="u">元</span>'; }
+  function fmtInt(n) { return (typeof n === 'number' && isFinite(n)) ? String(Math.round(n)) : '—'; }
+  function periodsText(m) {
+    if (typeof m !== 'number' || !isFinite(m)) return '—';
+    m = Math.round(m);
+    var y = Math.floor(m / 12), r = m % 12;
+    var s = m + ' 期';
+    if (y > 0) s += '（' + y + ' 年' + (r ? ' ' + r + ' 个月' : '') + '）';
+    return s;
+  }
+  function monthIndex(str) { // "YYYY-MM" -> 年*12+月-1
+    if (!str || !/^\d{4}-\d{2}$/.test(str)) return null;
+    var p = str.split('-');
+    var y = parseInt(p[0], 10), m = parseInt(p[1], 10);
+    if (m < 1 || m > 12) return null;
+    return y * 12 + (m - 1);
+  }
+  function monthLabel(idx) {
+    if (idx === null || idx === undefined || !isFinite(idx)) return '';
+    var y = Math.floor(idx / 12), m = idx % 12 + 1;
+    return y + '-' + (m < 10 ? '0' : '') + m;
+  }
+  function thisMonthStr() {
+    var d = new Date();
+    var m = d.getMonth() + 1;
+    return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m;
+  }
+  function ymText(k) { // 从现在起第 k 期 -> 第几年 第几月
+    return '第 ' + (Math.floor((k - 1) / 12) + 1) + ' 年 第 ' + ((k - 1) % 12 + 1) + ' 月';
+  }
+
+  // ---------- 提前还款行 ----------
+  var ppSeq = 0;
+  function addPrepayRow(data) {
+    data = data || {};
+    ppSeq++;
+    var div = document.createElement('div');
+    div.className = 'pp-item';
+    div.dataset.id = String(ppSeq);
+    div.innerHTML =
+      '<div class="pp-head"><span class="pp-title"></span>' +
+      '<button type="button" class="btn btn-small btn-danger pp-del">删除</button></div>' +
+      '<div class="pp-grid">' +
+      '<div class="pp-field pp-rel"><label>从现在起第几年</label><div class="input-with-unit"><input type="number" class="pp-year" min="1" step="1" placeholder="示例：1" inputmode="numeric"><span class="unit">年</span></div></div>' +
+      '<div class="pp-field pp-rel"><label>该年的第几月</label><div class="input-with-unit"><input type="number" class="pp-month" min="1" max="12" step="1" placeholder="示例：6" inputmode="numeric"><span class="unit">月</span></div></div>' +
+      '<div class="pp-field pp-date full"><label>提前还款月份</label><input type="month" class="pp-cal"></div>' +
+      '<div class="pp-field full"><label>提前还款金额</label><div class="input-with-unit"><input type="number" class="pp-amount" min="0" step="10000" placeholder="示例：100000" inputmode="decimal"><span class="unit">元</span></div></div>' +
+      '</div><div class="pp-derived"></div>';
+    $('prepayList').appendChild(div);
+    if (data.year !== undefined && data.year !== null) div.querySelector('.pp-year').value = data.year;
+    if (data.month !== undefined && data.month !== null) div.querySelector('.pp-month').value = data.month;
+    if (data.cal) div.querySelector('.pp-cal').value = data.cal;
+    if (data.amount !== undefined && data.amount !== null) div.querySelector('.pp-amount').value = data.amount;
+    div.querySelector('.pp-del').addEventListener('click', function () {
+      div.parentNode.removeChild(div);
+      onChange();
+    });
+    div.querySelectorAll('input').forEach(function (inp) {
+      inp.addEventListener('input', onChange);
+      inp.addEventListener('change', onChange);
+    });
+    updatePrepayVisibility();
+    renumberPrepays();
+    return div;
+  }
+  function renumberPrepays() {
+    var items = document.querySelectorAll('#prepayList .pp-item');
+    for (var i = 0; i < items.length; i++) items[i].querySelector('.pp-title').textContent = '第 ' + (i + 1) + ' 笔';
+  }
+  function updatePrepayVisibility() {
+    var tm = radioValue('timeMode');
+    document.querySelectorAll('#prepayList .pp-rel').forEach(function (e) { e.style.display = tm === 'relative' ? '' : 'none'; });
+    document.querySelectorAll('#prepayList .pp-date').forEach(function (e) { e.style.display = tm === 'date' ? '' : 'none'; });
+  }
+  function collectPrepays() {
+    var out = [];
+    document.querySelectorAll('#prepayList .pp-item').forEach(function (div, i) {
+      out.push({
+        idx: i + 1,
+        el: div,
+        year: div.querySelector('.pp-year').value,
+        month: div.querySelector('.pp-month').value,
+        cal: div.querySelector('.pp-cal').value,
+        amount: div.querySelector('.pp-amount').value
+      });
+    });
+    return out;
+  }
+
+  // ---------- 参数收集与恢复 ----------
+  var FIELD_IDS = ['amountMode', 'amount', 'rate', 'termYears', 'termMonthsExtra', 'paidPeriods', 'startMonth', 'currentMonth', 'method'];
+  function collectParams() {
+    var p = {};
+    FIELD_IDS.forEach(function (id) { p[id] = $(id).value; });
+    p.paidMode = radioValue('paidMode');
+    p.timeMode = radioValue('timeMode');
+    p.prepayMode = radioValue('prepayMode');
+    p.prepays = collectPrepays().map(function (r) { return { year: r.year, month: r.month, cal: r.cal, amount: r.amount }; });
+    return p;
+  }
+  function applyParams(p) {
+    if (!p || typeof p !== 'object') return;
+    FIELD_IDS.forEach(function (id) {
+      if (p[id] !== undefined && p[id] !== null) $(id).value = String(p[id]);
+    });
+    if (!$('amountMode').value) $('amountMode').value = 'original';
+    if (!$('method').value) $('method').value = 'annuity';
+    setRadio('paidMode', p.paidMode === 'dates' ? 'dates' : 'periods');
+    setRadio('timeMode', p.timeMode === 'date' ? 'date' : 'relative');
+    setRadio('prepayMode', p.prepayMode === 'reduce' ? 'reduce' : 'shorten');
+    $('prepayList').innerHTML = '';
+    if (Array.isArray(p.prepays)) p.prepays.forEach(function (r) { addPrepayRow(r || {}); });
+    updateModeVisibility();
+  }
+  function initialParams() {
+    return {
+      amountMode: 'original', amount: '', rate: '', termYears: '', termMonthsExtra: '',
+      paidPeriods: '', startMonth: '', currentMonth: thisMonthStr(), method: 'annuity',
+      paidMode: 'periods', timeMode: 'relative', prepayMode: 'shorten', prepays: []
+    };
+  }
+  function updateModeVisibility() {
+    var pm = radioValue('paidMode');
+    $('paidPeriodsGroup').style.display = pm === 'periods' ? '' : 'none';
+    $('datesGroup').style.display = pm === 'dates' ? '' : 'none';
+    $('amountLabel').textContent = $('amountMode').value === 'remaining' ? '当前剩余本金' : '原始贷款金额';
+    updatePrepayVisibility();
+  }
+
+  // ---------- 校验 ----------
+  function parseNum(v) {
+    if (v === null || v === undefined) return { empty: true };
+    var s = String(v).trim();
+    if (s === '') return { empty: true };
+    var n = Number(s);
+    if (!isFinite(n)) return { bad: true };
+    return { value: n };
+  }
+  function markInvalid(el, bad) { if (el) el.classList.toggle('invalid', !!bad); }
+
+  function validate() {
+    var errors = [], warnings = [];
+    document.querySelectorAll('.invalid').forEach(function (e) { e.classList.remove('invalid'); });
+    var res = { errors: errors, warnings: warnings };
+
+    // 金额
+    var amountName = $('amountMode').value === 'remaining' ? '当前剩余本金' : '原始贷款金额';
+    var a = parseNum($('amount').value);
+    if (a.empty) { errors.push('请填写' + amountName + '（元）。'); markInvalid($('amount'), true); }
+    else if (a.bad || a.value <= 0) { errors.push(amountName + '必须是大于 0 的数字（元），不能为负数。'); markInvalid($('amount'), true); }
+    else if (a.value > 1e12) { errors.push(amountName + '过大，请检查单位是否为元。'); markInvalid($('amount'), true); }
+
+    // 利率
+    var r = parseNum($('rate').value);
+    if (r.empty) { errors.push('请填写年利率（%）。'); markInvalid($('rate'), true); }
+    else if (r.bad || r.value < 0) { errors.push('年利率必须是不小于 0 的数字（%），不能为负数。'); markInvalid($('rate'), true); }
+    else if (r.value > 36) { errors.push('年利率 ' + r.value + '% 异常偏高（超过 36%），请确认填写的是年利率百分数，例如 3.6。'); markInvalid($('rate'), true); }
+    else if (r.value > 15) { warnings.push('年利率 ' + r.value + '% 偏高，请确认是否填写正确。'); }
+
+    // 期限
+    var ty = parseNum($('termYears').value);
+    var tm = parseNum($('termMonthsExtra').value);
+    var totalMonths = null;
+    if (ty.empty) { errors.push('请填写贷款期限（年）。'); markInvalid($('termYears'), true); }
+    else if (ty.bad || ty.value < 0 || Math.floor(ty.value) !== ty.value) { errors.push('贷款期限（年）必须是不小于 0 的整数。'); markInvalid($('termYears'), true); }
+    if (!tm.empty && (tm.bad || tm.value < 0 || tm.value > 11 || Math.floor(tm.value) !== tm.value)) {
+      errors.push('贷款期限的“个月”部分必须是 0 到 11 的整数。'); markInvalid($('termMonthsExtra'), true);
+    }
+    if (!ty.empty && !ty.bad && ty.value >= 0) {
+      totalMonths = ty.value * 12 + ((!tm.empty && !tm.bad && tm.value >= 0 && tm.value <= 11) ? tm.value : 0);
+      if (totalMonths <= 0) { errors.push('贷款期限必须大于 0。'); markInvalid($('termYears'), true); }
+      else if (totalMonths > 600) { errors.push('贷款期限不能超过 50 年（600 期）。'); markInvalid($('termYears'), true); }
+    }
+
+    // 已还期数
+    var paid = null;
+    var currentIdx = null; // 当前月份的月序号（用于日历显示）
+    if (radioValue('paidMode') === 'periods') {
+      var pp = parseNum($('paidPeriods').value);
+      if (pp.empty) { paid = 0; }
+      else if (pp.bad || pp.value < 0 || Math.floor(pp.value) !== pp.value) { errors.push('已还期数必须是不小于 0 的整数，不能为负数。'); markInvalid($('paidPeriods'), true); }
+      else paid = pp.value;
+    } else {
+      var s = monthIndex($('startMonth').value);
+      var c = monthIndex($('currentMonth').value);
+      if (s === null) { errors.push('请选择起贷月份。'); markInvalid($('startMonth'), true); }
+      if (c === null) { errors.push('请选择当前月份。'); markInvalid($('currentMonth'), true); }
+      if (s !== null && c !== null) {
+        paid = c - s;
+        currentIdx = c;
+        if (paid < 0) { errors.push('当前月份早于起贷月份，请检查日期。'); markInvalid($('currentMonth'), true); paid = null; }
+      }
+    }
+    if (paid !== null && totalMonths !== null && totalMonths > 0) {
+      if (paid >= totalMonths) errors.push('已还期数（' + paid + ' 期）已达到或超过贷款总期数（' + totalMonths + ' 期），贷款应已还清，请检查。');
+    }
+
+    // 提前还款
+    var timeMode = radioValue('timeMode');
+    var prepays = [];
+    collectPrepays().forEach(function (row) {
+      var label = '第 ' + row.idx + ' 笔提前还款';
+      var derived = row.el.querySelector('.pp-derived');
+      derived.textContent = ''; derived.classList.remove('err');
+      var amtEmpty = String(row.amount).trim() === '';
+      var timeEmpty = timeMode === 'relative' ? (String(row.year).trim() === '' && String(row.month).trim() === '') : String(row.cal).trim() === '';
+      if (amtEmpty && timeEmpty) { return; } // 整行为空，忽略
+      var ok = true;
+      var amt = parseNum(row.amount);
+      if (amt.empty) { errors.push(label + '：请填写提前还款金额（元）。'); markInvalid(row.el.querySelector('.pp-amount'), true); ok = false; }
+      else if (amt.bad || amt.value <= 0) { errors.push(label + '：提前还款金额必须是大于 0 的数字（元），不能为负数。'); markInvalid(row.el.querySelector('.pp-amount'), true); ok = false; }
+
+      var k = null; // 从现在起第 k 期
+      if (timeMode === 'relative') {
+        var y = parseNum(row.year), m = parseNum(row.month);
+        if (y.empty || m.empty) { errors.push(label + '：请填写“从现在起第几年”和“第几月”。'); markInvalid(row.el.querySelector('.pp-year'), y.empty); markInvalid(row.el.querySelector('.pp-month'), m.empty); ok = false; }
+        else {
+          if (y.bad || y.value < 1 || Math.floor(y.value) !== y.value) { errors.push(label + '：“第几年”必须是大于或等于 1 的整数。'); markInvalid(row.el.querySelector('.pp-year'), true); ok = false; }
+          if (m.bad || m.value < 1 || m.value > 12 || Math.floor(m.value) !== m.value) { errors.push(label + '：“第几月”必须是 1 到 12 的整数。'); markInvalid(row.el.querySelector('.pp-month'), true); ok = false; }
+          if (ok) k = (y.value - 1) * 12 + m.value;
+        }
+      } else {
+        var cal = monthIndex(row.cal);
+        if (cal === null) { errors.push(label + '：请选择提前还款月份。'); markInvalid(row.el.querySelector('.pp-cal'), true); ok = false; }
+        else {
+          var base = currentIdx;
+          if (base === null) {
+            // 以“当前月份”输入为准；若未填则用今天所在月份
+            base = monthIndex($('currentMonth').value);
+            if (base === null) base = monthIndex(thisMonthStr());
+          }
+          k = cal - base;
+          if (k < 1) { errors.push(label + '：提前还款月份（' + row.cal + '）必须晚于当前月份（' + monthLabel(base) + '）。'); markInvalid(row.el.querySelector('.pp-cal'), true); ok = false; }
+        }
+      }
+      if (ok && k !== null) {
+        var remaining = (totalMonths !== null && paid !== null) ? totalMonths - paid : null;
+        if (remaining !== null && remaining > 0 && k > remaining) {
+          errors.push(label + '：时间（从现在起第 ' + k + ' 期）超出剩余还款期数（' + remaining + ' 期）。'); ok = false;
+        }
+      }
+      if (ok && k !== null) {
+        prepays.push({ idx: row.idx, k: k, amount: amt.value, el: row.el });
+        derived.textContent = '对应从现在起第 ' + k + ' 期（' + ymText(k) + '）' + (currentIdx !== null ? '，即 ' + monthLabel(currentIdx + k) : '');
+      } else {
+        derived.textContent = '本笔信息不完整或有误，暂未计入。'; derived.classList.add('err');
+      }
+    });
+
+    res.ok = errors.length === 0;
+    if (res.ok) {
+      res.input = {
+        amountMode: $('amountMode').value,
+        amount: a.value,
+        annualRate: r.value / 100,
+        totalMonths: totalMonths,
+        paid: paid,
+        method: $('method').value,
+        prepayMode: radioValue('prepayMode') === 'reduce' ? 'reduce' : 'shorten',
+        prepays: prepays,
+        currentIdx: currentIdx
+      };
+    }
+    return res;
+  }
+
+  // ---------- 模拟 ----------
+  function annuityPayment(P, r, n) {
+    if (n <= 0) return 0;
+    if (r === 0) return P / n;
+    var f = Math.pow(1 + r, n);
+    return P * r * f / (f - 1);
+  }
+
+  // 从“当前”状态开始，逐月模拟。prepays: [{k, amount}]
+  function simulate(start, prepays, prepayMode) {
+    var r = start.r;
+    var balance = start.balance;
+    var annuityPmt = start.annuityPmt;          // 等额本息：当前月供
+    var principalPerMonth = start.principalPerMonth; // 等额本金：每月归还本金
+    var method = start.method;
+    var endPeriod = start.remainingMonths;      // 合同到期期（从现在起第几期）
+    var byK = {};
+    var events = [];
+    prepays.forEach(function (p) {
+      if (!byK[p.k]) byK[p.k] = [];
+      byK[p.k].push(p);
+    });
+    var rows = [];
+    var k = 0;
+    var paidOffAt = null;
+    var maxIter = start.remainingMonths + 5;
+    while (balance > EPS && k < maxIter) {
+      k++;
+      var interest = balance * r;
+      var principal;
+      var left = endPeriod - k + 1; // 含本期在内的合同剩余期数
+      if (method === 'annuity') {
+        principal = annuityPmt - interest;
+        if (k >= endPeriod || principal >= balance - EPS || principal <= 0) principal = balance;
+      } else {
+        principal = principalPerMonth;
+        if (k >= endPeriod || principal >= balance - EPS) principal = balance;
+      }
+      if (principal > balance) principal = balance;
+      balance -= principal;
+      var row = { k: k, principal: principal, interest: interest, payment: principal + interest, prepay: 0, balance: balance, note: '' };
+      var list = byK[k] || [];
+      for (var i = 0; i < list.length; i++) {
+        var p = list[i];
+        var ev = { idx: p.idx, k: k, planned: p.amount, applied: 0, balanceBefore: balance, balanceAfter: balance, settled: false, skipped: false, pmtAfter: null };
+        if (balance <= EPS) {
+          ev.skipped = true;
+          row.note += (row.note ? '；' : '') + '第' + p.idx + '笔未执行（贷款已结清）';
+        } else {
+          var applied = Math.min(p.amount, balance);
+          balance -= applied;
+          ev.applied = applied;
+          ev.balanceAfter = balance;
+          row.prepay += applied;
+          if (balance <= EPS) {
+            ev.settled = true;
+            row.note += (row.note ? '；' : '') + '第' + p.idx + '笔提前结清';
+          } else {
+            row.note += (row.note ? '；' : '') + '第' + p.idx + '笔提前还款';
+            if (prepayMode === 'reduce') {
+              var leftAfter = endPeriod - k;
+              if (leftAfter > 0) {
+                if (method === 'annuity') annuityPmt = annuityPayment(balance, r, leftAfter);
+                else principalPerMonth = balance / leftAfter;
+              }
+            }
+            ev.pmtAfter = method === 'annuity' ? annuityPmt : principalPerMonth + balance * r;
+          }
+        }
+        events.push(ev);
+      }
+      row.balance = balance;
+      rows.push(row);
+      if (balance <= EPS) { paidOffAt = k; break; }
+    }
+    // 未到期的提前还款（贷款已提前结清后）
+    Object.keys(byK).forEach(function (kk) {
+      if (Number(kk) > k) byK[kk].forEach(function (p) {
+        events.push({ idx: p.idx, k: Number(kk), planned: p.amount, applied: 0, balanceBefore: 0, balanceAfter: 0, settled: false, skipped: true, pmtAfter: null });
+      });
+    });
+    events.sort(function (a, b) { return a.k - b.k || a.idx - b.idx; });
+    return { rows: rows, events: events, periods: rows.length, paidOffAt: paidOffAt };
+  }
+
+  function suffixInterest(rows) {
+    // after[i] = 第 i 期之后剩余应还利息
+    var after = new Array(rows.length + 1);
+    after[rows.length] = 0;
+    for (var i = rows.length - 1; i >= 0; i--) after[i] = after[i + 1] + rows[i].interest;
+    return after;
+  }
+
+  function summarize(sim) {
+    var principal = 0, interest = 0, prepay = 0;
+    sim.rows.forEach(function (row) { principal += row.principal; interest += row.interest; prepay += row.prepay; });
+    return { principalPaid: principal, interest: interest, prepay: prepay, totalPrincipal: principal + prepay, periods: sim.rows.length };
+  }
+
+  function yearly(sim) {
+    var after = suffixInterest(sim.rows);
+    var years = [];
+    sim.rows.forEach(function (row, i) {
+      var y = Math.floor((row.k - 1) / 12);
+      if (!years[y]) years[y] = { year: y + 1, principal: 0, interest: 0, prepay: 0, endBalance: 0, endInterest: 0, lastK: 0 };
+      years[y].principal += row.principal;
+      years[y].interest += row.interest;
+      years[y].prepay += row.prepay;
+      years[y].endBalance = row.balance;
+      years[y].endInterest = after[i + 1];
+      years[y].lastK = row.k;
+    });
+    return years;
+  }
+
+  function compute(inp) {
+    var r = inp.annualRate / 12;
+    var N = inp.totalMonths;
+    var k0 = inp.paid;
+    var origPmt = null, origPrincipalPerMonth = null;
+    var balance;
+    if (inp.amountMode === 'original') {
+      // 从放款开始逐月模拟到已还 k0 期，得到当前剩余本金
+      var b = inp.amount;
+      if (inp.method === 'annuity') {
+        origPmt = annuityPayment(inp.amount, r, N);
+        for (var i = 1; i <= k0; i++) {
+          var it = b * r;
+          var pr = origPmt - it;
+          if (i === N || pr > b) pr = b;
+          b -= pr;
+        }
+      } else {
+        origPrincipalPerMonth = inp.amount / N;
+        for (var j = 1; j <= k0; j++) b -= origPrincipalPerMonth;
+      }
+      balance = Math.max(0, b);
+    } else {
+      balance = inp.amount;
+    }
+    var rem = N - k0;
+    var annuityPmt, principalPerMonth;
+    if (inp.method === 'annuity') {
+      annuityPmt = (inp.amountMode === 'original') ? origPmt : annuityPayment(balance, r, rem);
+    } else {
+      principalPerMonth = (inp.amountMode === 'original') ? origPrincipalPerMonth : balance / rem;
+    }
+    var start = { r: r, balance: balance, annuityPmt: annuityPmt, principalPerMonth: principalPerMonth, method: inp.method, remainingMonths: rem };
+    var base = simulate(start, [], 'shorten');
+    var plan = simulate(start, inp.prepays, inp.prepayMode);
+    var currentPmt = inp.method === 'annuity' ? annuityPmt : principalPerMonth + balance * r;
+    return { start: start, balance: balance, remainingMonths: rem, currentPmt: currentPmt, base: base, plan: plan,
+             baseSum: summarize(base), planSum: summarize(plan) };
+  }
+
+  // ---------- 渲染 ----------
+  function showErrors(errors) {
+    var el = $('errors');
+    if (!errors.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
+    el.style.display = 'block';
+    el.innerHTML = '<strong>输入有误，请修正后再查看结果：</strong><ul>' + errors.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>';
+  }
+  function showWarnings(w) {
+    var el = $('warnings');
+    if (!w.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
+    el.style.display = 'block';
+    el.innerHTML = '<strong>提示：</strong><ul>' + w.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>';
+  }
+  function clearResults(msg) {
+    $('currentResults').innerHTML = '<div class="empty">' + esc(msg) + '</div>';
+    $('prepayResults').innerHTML = '<div class="empty">' + esc(msg) + '</div>';
+    $('prepayEvents').innerHTML = '<div class="empty">' + esc(msg) + '</div>';
+    $('yearlyWrap').innerHTML = '<div class="empty">' + esc(msg) + '</div>';
+    $('monthlyWrap').innerHTML = '';
+    $('baselineWrap').innerHTML = '';
+  }
+
+  function render(inp, c) {
+    var methodName = inp.method === 'annuity' ? '等额本息' : '等额本金';
+    var bs = c.baseSum, ps = c.planSum;
+    var hasPrepay = inp.prepays.length > 0;
+
+    // 当前房贷
+    var pmtLabel = inp.method === 'annuity' ? '当前月供' : '当前月供（下一期）';
+    $('currentResults').innerHTML =
+      '<div class="stat-row">' +
+      '<div class="stat highlight"><div class="value">' + yuan(c.balance) + '</div><div class="label">当前剩余本金</div></div>' +
+      '<div class="stat highlight"><div class="value">' + yuan(bs.interest) + '</div><div class="label">剩余应还利息</div></div>' +
+      '<div class="stat highlight"><div class="value">' + yuan(c.balance + bs.interest) + '</div><div class="label">剩余贷款合计（本金+利息）</div></div>' +
+      '<div class="stat"><div class="value">' + yuan(c.currentPmt) + '</div><div class="label">' + pmtLabel + '</div></div>' +
+      '</div>' +
+      '<div class="note">还款方式：' + methodName + '。贷款总期数 ' + inp.totalMonths + ' 期，已还 ' + inp.paid + ' 期，剩余 ' + periodsText(c.remainingMonths) + '。' +
+      (inp.method === 'principal' ? '等额本金每月归还本金 ' + fmt(c.start.principalPerMonth) + ' 元，月供逐月递减约 ' + fmt(c.start.principalPerMonth * c.start.r) + ' 元。' : '') +
+      (inp.amountMode === 'remaining' ? '按“当前剩余本金”输入时，假定此前未做过改变还款计划的提前还款，按剩余期数推算月供。' : '') +
+      '</div>';
+
+    // 提前还款后
+    var modeName = inp.prepayMode === 'reduce' ? '减少月供、期限不变' : '缩短期限、月供基本不变';
+    var savedInterest = bs.interest - ps.interest;
+    var shortened = bs.periods - ps.periods;
+    var settled = ps.totalPrincipal >= c.balance - 0.01 && c.plan.rows.length > 0 && c.plan.rows[c.plan.rows.length - 1].balance <= EPS;
+    var appliedTotal = ps.prepay;
+    var lastEventPmt = null;
+    c.plan.events.forEach(function (e) { if (e.pmtAfter !== null && e.pmtAfter !== undefined) lastEventPmt = e.pmtAfter; });
+    var changeHtml;
+    if (inp.prepayMode === 'reduce') {
+      changeHtml = '<div class="stat"><div class="value">' + (lastEventPmt !== null ? yuan(lastEventPmt) : '—') + '</div><div class="label">' +
+        (inp.method === 'annuity' ? '最后一笔提前还款后的月供' : '最后一笔提前还款后的下一期月供') + '（原 ' + fmt(c.currentPmt) + ' 元）</div></div>' +
+        '<div class="stat"><div class="value">' + (lastEventPmt !== null ? yuan(c.currentPmt - lastEventPmt) : '—') + '</div><div class="label">月供减少</div></div>';
+    } else {
+      changeHtml = '<div class="stat"><div class="value">' + fmtInt(shortened) + ' <span class="u">期</span></div><div class="label">缩短的期数' + (shortened >= 12 ? '（约 ' + Math.floor(shortened/12) + ' 年' + (shortened % 12 ? ' ' + (shortened % 12) + ' 个月' : '') + '）' : '') + '</div></div>' +
+        '<div class="stat"><div class="value">' + fmtInt(ps.periods) + ' <span class="u">期</span></div><div class="label">提前还款方案剩余期数（原 ' + bs.periods + ' 期）</div></div>';
+    }
+    var settledNote = '';
+    if (hasPrepay && c.plan.rows.length && c.plan.rows[c.plan.rows.length - 1].prepay > 0 && c.plan.rows[c.plan.rows.length - 1].balance <= EPS) {
+      settledNote = '贷款在从现在起第 ' + ps.periods + ' 期（' + ymText(ps.periods) + '）提前结清。';
+    }
+    $('prepayResults').innerHTML =
+      '<div class="stat-row">' +
+      '<div class="stat highlight"><div class="value">' + yuan(ps.totalPrincipal) + '</div><div class="label">剩余总本金</div></div>' +
+      '<div class="stat highlight"><div class="value">' + yuan(ps.interest) + '</div><div class="label">剩余总利息</div></div>' +
+      '<div class="stat highlight"><div class="value">' + yuan(ps.totalPrincipal + ps.interest) + '</div><div class="label">剩余贷款合计（本金+利息）</div></div>' +
+      '</div>' +
+      '<div class="table-wrapper"><table class="results-table compare-table"><thead><tr><th class="left">项目</th><th>不提前还款</th><th>提前还款后</th><th>差额</th></tr></thead><tbody>' +
+      '<tr><td class="left">剩余本金（元）</td><td>' + fmt(c.balance) + '</td><td>' + fmt(ps.totalPrincipal) + '</td><td>' + fmt(ps.totalPrincipal - c.balance) + '</td></tr>' +
+      '<tr><td class="left">　其中：月供归还本金（元）</td><td>' + fmt(bs.principalPaid) + '</td><td>' + fmt(ps.principalPaid) + '</td><td>' + fmt(ps.principalPaid - bs.principalPaid) + '</td></tr>' +
+      '<tr><td class="left">　其中：提前还款本金（元）</td><td>0.00</td><td>' + fmt(appliedTotal) + '</td><td>' + fmt(appliedTotal) + '</td></tr>' +
+      '<tr><td class="left">剩余利息（元）</td><td>' + fmt(bs.interest) + '</td><td>' + fmt(ps.interest) + '</td><td class="diff">' + fmt(ps.interest - bs.interest) + '</td></tr>' +
+      '<tr><td class="left">剩余贷款合计（元）</td><td>' + fmt(c.balance + bs.interest) + '</td><td>' + fmt(ps.totalPrincipal + ps.interest) + '</td><td class="diff">' + fmt(ps.totalPrincipal + ps.interest - c.balance - bs.interest) + '</td></tr>' +
+      '<tr><td class="left">剩余期数（期）</td><td>' + bs.periods + '</td><td>' + ps.periods + '</td><td>' + (ps.periods - bs.periods) + '</td></tr>' +
+      '</tbody></table></div>' +
+      '<div class="stat-row" style="margin-top:12px;">' +
+      '<div class="stat good"><div class="value">' + yuan(savedInterest) + '</div><div class="label">节省的利息</div></div>' +
+      changeHtml +
+      '</div>' +
+      '<div class="note">' + (hasPrepay ? '处理方式：' + modeName + '。' : '尚未添加提前还款，结果与不提前还款相同。') +
+      '剩余总本金 = 之后通过月供归还的本金 + 提前还款冲减的本金，等于当前剩余本金。' + settledNote +
+      (inp.method === 'principal' && inp.prepayMode === 'shorten' ? '等额本金选择“缩短期限”时，每月归还本金保持不变。' : '') +
+      '</div>';
+
+    // 每笔提前还款明细
+    if (!c.plan.events.length) {
+      $('prepayEvents').innerHTML = '<div class="empty">暂无提前还款。</div>';
+    } else {
+      var h = '<table class="results-table"><thead><tr><th>笔次</th><th class="left">时间</th><th>计划金额（元）</th><th>实际冲减本金（元）</th><th>还款前剩余本金（元）</th><th>还款后剩余本金（元）</th><th class="left">说明</th></tr></thead><tbody>';
+      c.plan.events.forEach(function (e) {
+        var note = e.skipped ? '贷款已结清，本笔未执行' : (e.settled ? '提前结清' : (e.applied < e.planned - 0.005 ? '部分执行' : '已冲减本金'));
+        if (!e.skipped && !e.settled && e.pmtAfter !== null && inp.prepayMode === 'reduce') note += '，之后月供约 ' + fmt(e.pmtAfter) + ' 元';
+        h += '<tr><td>第 ' + e.idx + ' 笔</td><td class="left">' + ymText(e.k) + '（第 ' + e.k + ' 期）' + (inp.currentIdx !== null ? ' ' + monthLabel(inp.currentIdx + e.k) : '') + '</td>' +
+          '<td>' + fmt(e.planned) + '</td><td>' + fmt(e.applied) + '</td><td>' + fmt(e.balanceBefore) + '</td><td>' + fmt(e.balanceAfter) + '</td><td class="left">' + note + '</td></tr>';
+      });
+      h += '</tbody></table>';
+      $('prepayEvents').innerHTML = h;
+    }
+
+    // 按年汇总
+    $('yearlyWrap').innerHTML = yearlyTable(yearly(c.plan), inp);
+    $('baselineWrap').innerHTML = yearlyTable(yearly(c.base), inp);
+    $('monthlyWrap').innerHTML = monthlyTable(c.plan, inp);
+  }
+
+  function yearlyTable(years, inp) {
+    if (!years.length) return '<div class="empty">无数据。</div>';
+    var tp = 0, ti = 0, tpp = 0;
+    var h = '<table class="results-table"><thead><tr><th>年份</th><th>还款本金（元）</th><th>利息（元）</th><th>提前还款（元）</th><th>年末剩余本金（元）</th><th>年末剩余利息（元）</th></tr></thead><tbody>';
+    years.forEach(function (y) {
+      tp += y.principal; ti += y.interest; tpp += y.prepay;
+      var lbl = '第 ' + y.year + ' 年';
+      if (inp.currentIdx !== null) {
+        var s = inp.currentIdx + (y.year - 1) * 12 + 1, e = inp.currentIdx + y.lastK;
+        lbl += '<br><span style="font-size:11px;color:#888;">' + monthLabel(s) + ' 至 ' + monthLabel(e) + '</span>';
+      } else if (y.lastK % 12 !== 0) {
+        lbl += '<br><span style="font-size:11px;color:#888;">第 ' + ((y.year - 1) * 12 + 1) + '～' + y.lastK + ' 期</span>';
+      }
+      h += '<tr' + (y.prepay > 0 ? ' class="prepay-year"' : '') + '><td>' + lbl + '</td><td>' + fmt(y.principal) + '</td><td>' + fmt(y.interest) + '</td><td>' + fmt(y.prepay) + '</td><td>' + fmt(y.endBalance) + '</td><td>' + fmt(y.endInterest) + '</td></tr>';
+    });
+    h += '</tbody><tfoot><tr><td>合计</td><td>' + fmt(tp) + '</td><td>' + fmt(ti) + '</td><td>' + fmt(tpp) + '</td><td></td><td></td></tr></tfoot></table>';
+    return h;
+  }
+
+  function monthlyTable(sim, inp) {
+    var after = suffixInterest(sim.rows);
+    var h = '<table class="results-table"><thead><tr><th>期数</th><th class="left">时间</th><th>月供（元）</th><th>本金（元）</th><th>利息（元）</th><th>提前还款（元）</th><th>期末剩余本金（元）</th><th>期末剩余利息（元）</th></tr></thead><tbody>';
+    sim.rows.forEach(function (row, i) {
+      h += '<tr' + (row.prepay > 0 ? ' class="prepay-year"' : '') + '><td>' + row.k + '</td><td class="left">' + ymText(row.k) + (inp.currentIdx !== null ? ' ' + monthLabel(inp.currentIdx + row.k) : '') + (row.note ? '<span class="tag">' + esc(row.note) + '</span>' : '') + '</td>' +
+        '<td>' + fmt(row.payment) + '</td><td>' + fmt(row.principal) + '</td><td>' + fmt(row.interest) + '</td><td>' + fmt(row.prepay) + '</td><td>' + fmt(row.balance) + '</td><td>' + fmt(after[i + 1]) + '</td></tr>';
+    });
+    h += '</tbody></table>';
+    return h;
+  }
+
+  // ---------- 主流程 ----------
+  var lastResult = null;
+  function recalc() {
+    updateModeVisibility();
+    var v = validate();
+    showErrors(v.errors);
+    showWarnings(v.warnings);
+    if (!v.ok) { clearResults('输入有误或尚未填写完整，暂无结果。'); lastResult = null; return null; }
+    try {
+      var c = compute(v.input);
+      render(v.input, c);
+      lastResult = { input: v.input, result: c };
+      return lastResult;
+    } catch (e) {
+      clearResults('计算出现异常，请检查输入。');
+      lastResult = null;
+      return null;
+    }
+  }
+  function persist() { saveStored(collectParams()); }
+  function onChange() { recalc(); persist(); }
+
+  function showStatus(msg, ms) {
+    var el = $('statusMsg');
+    el.textContent = msg;
+    clearTimeout(showStatus._t);
+    if (ms) showStatus._t = setTimeout(function () { el.textContent = ''; }, ms);
+  }
+
+  function init() {
+    FIELD_IDS.forEach(function (id) {
+      $(id).addEventListener('input', onChange);
+      $(id).addEventListener('change', onChange);
+    });
+    ['paidMode', 'timeMode', 'prepayMode'].forEach(function (n) {
+      document.getElementsByName(n).forEach ? null : null;
+      Array.prototype.forEach.call(document.getElementsByName(n), function (el) { el.addEventListener('change', onChange); });
+    });
+    $('addPrepayBtn').addEventListener('click', function () { addPrepayRow(); onChange(); });
+    $('clearPrepayBtn').addEventListener('click', function () { $('prepayList').innerHTML = ''; onChange(); });
+    $('saveBtn').addEventListener('click', function () {
+      var ok = saveStored(collectParams());
+      showStatus(ok ? '参数已保存，下次打开本页面会自动恢复。' : '此浏览器不允许本地保存，参数仅在本次打开期间保留。', 5000);
+    });
+    $('resetBtn').addEventListener('click', function () {
+      clearStored();
+      applyParams(initialParams());
+      recalc();
+      showStatus('已恢复为初始参数（全部清空）。', 4000);
+    });
+    $('exampleBtn').addEventListener('click', function () {
+      applyParams({
+        amountMode: 'original', amount: '1000000', rate: '3.6', termYears: '30', termMonthsExtra: '',
+        paidPeriods: '24', startMonth: '', currentMonth: thisMonthStr(), method: 'annuity',
+        paidMode: 'periods', timeMode: 'relative', prepayMode: 'shorten',
+        prepays: [
+          { year: '1', month: '3', cal: '', amount: '100000' },
+          { year: '1', month: '9', cal: '', amount: '50000' },
+          { year: '3', month: '6', cal: '', amount: '80000' }
+        ]
+      });
+      onChange();
+      showStatus('已填入示例数据（示例：100 万元、3.6%、30 年、已还 24 期，3 笔提前还款），可直接修改。', 6000);
+    });
+
+    var saved = null;
+    try { saved = loadStored(); } catch (e) { saved = null; }
+    applyParams(initialParams());
+    if (saved) {
+      applyParams(saved);
+      showStatus('已恢复上次保存的参数。', 3000);
+    }
+    if (!storageAvailable()) {
+      $('storageInfo').textContent = '注意：此浏览器不允许本页面在本地保存，参数只在本次打开期间保留，关闭后不会记住。';
+    }
+    recalc();
+  }
+
+  // 供核对脚本调用
+  window.MortgageCalc = { compute: compute, validate: validate, recalc: recalc, collectParams: collectParams };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+</body>
+</html>
+
